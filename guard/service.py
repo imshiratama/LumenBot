@@ -182,11 +182,18 @@ def missing_account(message: str) -> bool:
 
 async def check_x_follow(runtime: Runtime, source_username: str) -> bool:
     try:
-        response = await runtime.http.get(
-            FOLLOW_API_URL,
-            params={"source_user_name": source_username, "target_user_name": runtime.settings.target_x_username},
-            headers={"X-API-Key": runtime.settings.twitterapi_key, "Accept": "application/json"},
-        )
+        if runtime.settings.sorsa_api_key:
+            response = await runtime.http.post(
+                "https://api.sorsa.io/v3/check-follow",
+                json={"username_1": runtime.settings.target_x_username, "username_2": source_username},
+                headers={"ApiKey": runtime.settings.sorsa_api_key},
+            )
+        else:
+            response = await runtime.http.get(
+                FOLLOW_API_URL,
+                params={"source_user_name": source_username, "target_user_name": runtime.settings.target_x_username},
+                headers={"X-API-Key": runtime.settings.twitterapi_key, "Accept": "application/json"},
+            )
     except httpx.HTTPError as exc:
         raise XServiceUnavailable(f"网络请求失败: {type(exc).__name__}") from exc
     message = response_message(response)
@@ -205,6 +212,10 @@ async def check_x_follow(runtime: Runtime, source_username: str) -> bool:
         if missing_account(error):
             raise XAccountNotFound(error)
         raise XServiceUnavailable(f"接口业务错误: {error}")
+    if runtime.settings.sorsa_api_key:
+        if type(payload.get("follow")) is not bool:
+            raise XServiceUnavailable("接口响应缺少布尔字段 follow")
+        return payload["follow"]
     if payload.get("status") != "success":
         raise XServiceUnavailable("接口响应缺少 status=success")
     data = payload.get("data")
