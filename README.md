@@ -38,7 +38,7 @@ Telegram
   ▼
 FastAPI on Vercel
   ├── Upstash Redis: sessions, private-chat bindings, atomic state transitions
-  ├── TwitterAPI.io: X follow relationship checks
+  ├── Sorsa or TwitterAPI.io: X follow relationship checks
   └── Upstash QStash: delayed timeout callbacks
 ```
 
@@ -46,7 +46,7 @@ Built with Python 3.12, `python-telegram-bot` 20.8, FastAPI, HTTPX, Upstash Redi
 
 ## Before You Start
 
-1. **TwitterAPI.io requires its own API key.** An X developer account is not required, but TwitterAPI.io is not a permanent, keyless, free public API. Its pricing, quota, availability, and data freshness are controlled by the provider.
+1. **Choose a follow provider.** Each check sends the submitted and target X usernames to that provider and may incur a charge. No X developer account is required.
 2. **A submitted X username does not prove account ownership.** LumenBot verifies the submitted account's follow relationship; it is not an identity or X account ownership verification system.
 3. **Deployment requires configuration.** Importing the repository is only the first step. You must configure Vercel, Upstash, and the Telegram Webhook.
 4. Telegram join-request approval and LumenBot verification are separate flows. If join requests are enabled, LumenBot starts after the member is approved and joins.
@@ -59,7 +59,7 @@ Built with Python 3.12, `python-telegram-bot` 20.8, FastAPI, HTTPX, Upstash Redi
 - Create a bot with [@BotFather](https://t.me/BotFather) and obtain its token.
 - Create an Upstash Redis database; record its REST URL and REST token.
 - Open Upstash QStash; record its token, Current Signing Key, and Next Signing Key.
-- Obtain a TwitterAPI.io API key.
+- Obtain a key for the chosen follow provider.
 - Prepare your target X username and supergroup ID.
 
 ### 2. Import into Vercel
@@ -79,7 +79,8 @@ Add these variables under **Project → Settings → Environment Variables** for
 | --- | --- |
 | `TG_TOKEN` | Bot token issued by BotFather. |
 | `TARGET_X_ID` | Target X username, without `@`. |
-| `TWITTERAPI_KEY` | API key issued by TwitterAPI.io. |
+| `SORSA_API_KEY` | Optional Sorsa key for POST /v3/check-follow. Takes precedence when set. |
+| `TWITTERAPI_KEY` | TwitterAPI.io key, required only when SORSA_API_KEY is empty. |
 | `ALLOWED_CHAT_IDS` | Supergroup IDs where verification is enabled, usually beginning with `-100`. Separate multiple IDs with commas. Empty enables all groups; an explicit allowlist is recommended. |
 | `TELEGRAM_WEBHOOK_SECRET` | Secret used to authenticate Telegram Webhook requests. |
 | `ADMIN_SETUP_SECRET` | Secret protecting `/api/setup` and `/api/setup/status`. |
@@ -153,7 +154,7 @@ Group administrators are detected live through Telegram, so no administrator ID 
 2. The new member receives a group card with an X profile link and verification button.
 3. LumenBot checks the member's first name and profile photo count.
 4. The button opens a private chat with a signed session-specific `/start` payload. The user sends an X username directly.
-5. TwitterAPI.io checks the follow relationship. Only a strict JSON boolean `data.following: true` passes automatically.
+5. Only a JSON boolean `true` passes the follow check (`follow` for Sorsa, `data.following` for TwitterAPI.io).
 6. Successful verification removes the personal restriction and deletes the verification messages.
 7. X service failures create an administrator review card by default. The initial verification card also has a separate row of administrator approve/reject buttons. Current group owners and administrators are verified through Telegram, and the deadline continues.
 8. Expired sessions trigger a member-status check followed by ban and unban, allowing the removed user to request entry again later. Members already unrestricted by an administrator are not kicked.
