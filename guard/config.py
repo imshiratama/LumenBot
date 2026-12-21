@@ -62,6 +62,7 @@ class Settings:
     x_retry_seconds: int = 10
     x_request_timeout: float = 15.0
     fail_open: bool = False
+    sorsa_api_key: str = ""
 
     @property
     def x_profile_url(self) -> str:
@@ -88,9 +89,10 @@ def get_settings() -> Settings:
     if secret_pattern.fullmatch(admin_secret) is None:
         raise RuntimeError("ADMIN_SETUP_SECRET 需为 16-256 位字母、数字、_ 或 -")
     fail_open = os.getenv("X_API_FAIL_OPEN", "false").lower() in {"1", "true", "yes", "on"}
+    sorsa_key = os.getenv("SORSA_API_KEY", "").strip()
+    twitter_key = os.getenv("TWITTERAPI_KEY", "").strip()
     required = {
         "TG_TOKEN": os.getenv("TG_TOKEN", "").strip(),
-        "TWITTERAPI_KEY": os.getenv("TWITTERAPI_KEY", "").strip(),
         "UPSTASH_REDIS_REST_URL": os.getenv("UPSTASH_REDIS_REST_URL", "").strip(),
         "UPSTASH_REDIS_REST_TOKEN": os.getenv("UPSTASH_REDIS_REST_TOKEN", "").strip(),
         "QSTASH_TOKEN": os.getenv("QSTASH_TOKEN", "").strip(),
@@ -98,12 +100,15 @@ def get_settings() -> Settings:
         "QSTASH_NEXT_SIGNING_KEY": os.getenv("QSTASH_NEXT_SIGNING_KEY", "").strip(),
     }
     missing = [name for name, value in required.items() if not value]
+    if not (sorsa_key or twitter_key):
+        missing.append("SORSA_API_KEY 或 TWITTERAPI_KEY")
     if missing:
         raise RuntimeError("缺少环境变量：" + ", ".join(missing))
     return Settings(
         tg_token=required["TG_TOKEN"],
         target_x_username=target,
-        twitterapi_key=required["TWITTERAPI_KEY"],
+        twitterapi_key=twitter_key,
+        sorsa_api_key=sorsa_key,
         allowed_chat_ids=_ids("ALLOWED_CHAT_IDS"),
         webhook_secret=webhook_secret,
         admin_secret=admin_secret,
