@@ -38,7 +38,7 @@ Telegram
   ▼
 Vercel FastAPI Webhook
   ├── Upstash Redis：验证会话、私聊绑定、原子状态转移
-  ├── TwitterAPI.io：X 关注关系查询
+  ├── Sorsa 或 TwitterAPI.io：X 关注关系查询
   └── Upstash QStash：延迟超时回调
 ```
 
@@ -46,7 +46,7 @@ Vercel FastAPI Webhook
 
 ## 使用前须知
 
-1. **TwitterAPI.io 需要它自己的 API Key。** 不需要 X 官方开发者账号，但 TwitterAPI.io 不是永久免费、无需密钥的公共接口。额度、价格、可用性和数据时效以服务商当前规则为准。
+1. **选择关注查询服务商。** 每次查询会将提交的 X 用户名和目标用户名发送给所选服务商，可能产生费用。无需 X 开发者账号。
 2. **提交 X 用户名不能证明账号所有权。** LumenBot 只核验所提交账号的关注关系，不构成身份或 X 账号所有权认证。
 3. **部署需要配置。** 导入仓库只是第一步，还需配置 Vercel、Upstash 和 Telegram Webhook。
 4. Telegram 入群申请审批和 LumenBot 验证是两套流程。开启入群申请时，成员获批入群后才会开始机器人验证。
@@ -59,7 +59,7 @@ Vercel FastAPI Webhook
 - 在 [@BotFather](https://t.me/BotFather) 创建机器人，取得 Bot Token。
 - 创建 Upstash Redis 数据库，记录 REST URL 和 REST Token。
 - 在 Upstash QStash 页面记录 Token、Current Signing Key 和 Next Signing Key。
-- 在 TwitterAPI.io 获取 API Key。
+- 获取所选服务商的 API Key。
 - 准备目标 X 用户名和超级群数字 ID。
 
 ### 2. 导入 Vercel
@@ -79,7 +79,8 @@ Vercel FastAPI Webhook
 | --- | --- |
 | `TG_TOKEN` | BotFather 提供的机器人 Token。 |
 | `TARGET_X_ID` | 要求关注的 X 用户名，不带 `@`。 |
-| `TWITTERAPI_KEY` | TwitterAPI.io 的 API Key。 |
+| `SORSA_API_KEY` | 可选，调用 Sorsa 的 POST /v3/check-follow。设置后优先使用。 |
+| `TWITTERAPI_KEY` | TwitterAPI.io 的密钥，仅在 SORSA_API_KEY 为空时必填。 |
 | `ALLOWED_CHAT_IDS` | 启用验证的超级群数字 ID，通常以 `-100` 开头；多个 ID 用英文逗号分隔。留空表示所有群启用，生产环境建议明确配置。 |
 | `TELEGRAM_WEBHOOK_SECRET` | Telegram Webhook 请求鉴权密钥。 |
 | `ADMIN_SETUP_SECRET` | `/api/setup` 和 `/api/setup/status` 的管理密钥。 |
@@ -153,7 +154,7 @@ Invoke-RestMethod -Uri "$base/api/setup/status" `
 2. 群内显示关注链接和验证按钮；只有对应的新成员可以使用该验证会话。
 3. 机器人检查 `first_name` 和 `get_user_profile_photos(...).total_count`。
 4. 基础检查通过后，用户通过群内按钮进入私聊。Telegram 会发送带验证参数的 `/start`，用户随后直接发送 X 用户名。
-5. 机器人调用 TwitterAPI.io。仅当响应严格包含 JSON 布尔值 `data.following: true` 时，X 项才自动通过。
+5. 仅当关注字段为 JSON 布尔值 `true` 时，X 项才自动通过（Sorsa 为 `follow`，TwitterAPI.io 为 `data.following`）。
 6. 三项检查通过后解除限制并删除验证消息；未关注、账号不存在或资料不完整时，用户可按提示修正后重试。
 7. X 接口故障时默认创建人工审核卡片。初始验证卡片也有一行独立的管理员批准/拒绝按钮。机器人实时校验操作者的群主或管理员身份，审核计时不会暂停。
 8. 到期未完成时，机器人先检查成员状态，再执行封禁与解封，使用户之后仍可重新申请入群。已被管理员解除限制的普通成员不会被超时任务再次踢出。
